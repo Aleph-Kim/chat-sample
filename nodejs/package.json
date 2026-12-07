@@ -1,0 +1,9 @@
+{
+  "name": "chat-sample-nodejs",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "redis": "^6.4.0",
+    "ws": "^8.23.1"
+  }
+}

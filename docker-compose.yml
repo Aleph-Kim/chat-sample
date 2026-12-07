@@ -1,0 +1,26 @@
+services:
+  html:
+    image: nginx:1.28-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./html/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./html/public:/usr/share/nginx/html:ro
+    depends_on:
+      - php
+      - nodejs
+
+  php:
+    build: ./php
+    depends_on:
+      - redis
+
+  nodejs:
+    build: ./nodejs
+    # 종료 신호 전달 (node가 PID 1이면 SIGTERM을 무시해 컨테이너 종료가 10초 지연)
+    init: true
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:8-alpine

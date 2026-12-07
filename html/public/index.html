@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>채팅 샘플</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 1200px; margin: 24px auto; padding: 0 16px; color: #222; }
+    main { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 32px; }
+    @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } }
+    [hidden] { display: none !important; }
+    form { display: flex; gap: 8px; }
+    input { flex: 1; min-width: 0; padding: 8px; }
+    #messages { height: 50vh; overflow-y: auto; margin: 12px 0; padding: 0 12px; border: 1px solid #ddd; border-radius: 8px; }
+    #messages p { margin: 8px 0; }
+    #messages time { margin-left: 6px; color: #767676; font-size: 12px; }
+    #messages .failed { color: #c00; }
+    #messages .pending { opacity: 0.45; }
+    #status, .note { color: #555; }
+    #error { color: #c00; }
+
+    #diagram { display: block; width: 100%; height: auto; }
+    #diagram text { font-size: 14px; text-anchor: middle; fill: #333; }
+    #diagram .title { font-size: 16px; font-weight: 700; fill: #111; }
+    #diagram .small { font-size: 12px; fill: #666; }
+    #diagram .label { font-size: 13px; font-weight: 700; fill: #444; }
+    #diagram .hint { font-size: 11px; fill: #666; }
+    #diagram .start { text-anchor: start; }
+    .node > rect { fill: #fff; stroke: #c9c9d1; stroke-width: 2; }
+    .edge { fill: none; stroke-width: 2.5; }
+    .edge.short { stroke: #a0a4ab; stroke-dasharray: 6 5; }
+    .edge.live { stroke: #6b4eff; stroke-width: 3.5; }
+    .edge.active { stroke: #ff5a36; stroke-width: 4; stroke-dasharray: none; marker-end: url(#arrow-active); }
+    #diagram .name { font-weight: 700; fill: #111; }
+    .dot { fill: #ff5a36; stroke: #fff; stroke-width: 2; }
+    .worker { fill: #e5e5ea; }
+    .worker.current { fill: #ff5a36; }
+    #caption { min-height: 3.2em; margin: 8px 0; padding: 10px 14px; border-radius: 8px; background: #f5f3ff; line-height: 1.5; }
+    #caption b { display: block; }
+    .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0; list-style: none; font-size: 13px; color: #555; }
+    .legend svg { margin-right: 4px; vertical-align: middle; }
+  </style>
+</head>
+<body>
+  <h1>채팅 샘플</h1>
+  <main>
+    <section aria-labelledby="chat-title">
+      <h2 id="chat-title">채팅</h2>
+      <form id="join">
+        <input id="nickname" aria-label="닉네임" placeholder="닉네임" maxlength="20" required>
+        <input id="room" aria-label="방 이름" placeholder="방 이름" value="lobby" pattern="[A-Za-z0-9_\-]{1,32}" title="영문, 숫자, 밑줄(_), 하이픈(-) 32자까지" required>
+        <button>입장</button>
+      </form>
+
+      <p id="status" role="status"></p>
+      <div id="messages" role="log"></div>
+
+      <form id="send" hidden>
+        <input id="text" aria-label="메시지" placeholder="메시지 입력" maxlength="500" autocomplete="off" required>
+        <button>전송</button>
+      </form>
+      <p id="error" role="alert"></p>
+    </section>
+
+    <section aria-labelledby="diagram-title">
+      <h2 id="diagram-title">컨테이너 연결도</h2>
+      <p class="note">메시지를 보내면 실제로 거쳐 가는 길을 빨간 점으로 천천히 보여줘요. php 워커는 보낼 때만 잠깐 쓰이고, 웹소켓 연결은 nodejs가 계속 붙잡고 있어요.</p>
+
+      <svg id="diagram" viewBox="0 0 700 430" role="img" aria-labelledby="diagram-title diagram-desc">
+        <desc id="diagram-desc">브라우저가 html(nginx)에 HTTP로 메시지를 보내면 html은 FastCGI로 php에 넘기고, php는 redis에 PUBLISH합니다. redis는 구독 중인 nodejs에 전달하고, nodejs는 웹소켓으로 html을 거쳐 브라우저에 보냅니다.</desc>
+        <defs>
+          <marker id="arrow-short" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto">
+            <path d="M0,0 L10,5 L0,10 z" fill="#a0a4ab"/>
+          </marker>
+          <marker id="arrow-live" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto">
+            <path d="M0,0 L10,5 L0,10 z" fill="#6b4eff"/>
+          </marker>
+          <marker id="arrow-active" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto">
+            <path d="M0,0 L10,5 L0,10 z" fill="#ff5a36"/>
+          </marker>
+        </defs>
+
+        <g id="browser-edges"></g>
+        <path id="edge-fastcgi" class="edge short" d="M420,90 H538" marker-end="url(#arrow-short)"/>
+        <path id="edge-publish" class="edge short" d="M610,150 V288" marker-end="url(#arrow-short)"/>
+        <path id="edge-subscribe" class="edge live" d="M540,350 H422" marker-end="url(#arrow-live)"/>
+        <path id="edge-ws-up" class="edge live" d="M350,290 V152" marker-end="url(#arrow-live)"/>
+
+        <text class="hint" x="220" y="14">점선은 HTTP (보낼 때만)</text>
+        <text class="hint" x="220" y="28">실선은 웹소켓 (계속 연결)</text>
+        <text class="label" x="479" y="68">FastCGI</text>
+        <text class="hint" x="479" y="81">보낼 때만</text>
+        <text class="label start" x="622" y="214">PUBLISH</text>
+        <text class="hint start" x="622" y="230">발행, 보낼 때만</text>
+        <text class="label" x="481" y="328">SUBSCRIBE</text>
+        <text class="hint" x="481" y="341">구독, 계속 연결</text>
+        <text class="label start" x="362" y="214">웹소켓</text>
+        <text class="hint start" x="362" y="230">계속 연결</text>
+
+        <text class="title" x="90" y="40">브라우저</text>
+        <g id="browsers"></g>
+        <text id="browser-more" class="small" x="90"></text>
+        <g class="node">
+          <rect x="280" y="30" width="140" height="120" rx="14"/>
+          <text class="title" x="350" y="66">html (nginx)</text>
+          <text class="small" x="350" y="96">/api/send → php</text>
+          <text class="small" x="350" y="120">/ws → nodejs</text>
+        </g>
+        <g class="node">
+          <rect x="540" y="30" width="140" height="120" rx="14"/>
+          <text class="title" x="610" y="66">php (FPM)</text>
+          <g id="php-workers"></g>
+          <text id="php-info" class="small" x="610" y="124"></text>
+        </g>
+        <g class="node">
+          <rect x="280" y="290" width="140" height="120" rx="14"/>
+          <text class="title" x="350" y="326">nodejs</text>
+          <text id="nodejs-info" x="350" y="356">웹소켓 연결 유지</text>
+          <text class="small" x="350" y="384">redis 구독 중</text>
+        </g>
+        <g class="node">
+          <rect x="540" y="290" width="140" height="120" rx="14"/>
+          <text class="title" x="610" y="326">redis</text>
+          <text class="small" x="610" y="356">chat 채널</text>
+          <text class="small" x="610" y="380">구독자에게 전달</text>
+        </g>
+
+        <g id="dots"></g>
+      </svg>
+
+      <p id="caption" aria-live="polite"><b id="caption-where">대기 중</b><span id="caption-text">메시지를 보내면 여기에 단계별 설명이 나와요</span></p>
+
+      <ul class="legend">
+        <li><svg width="34" height="10" aria-hidden="true"><line class="edge live" x1="0" y1="5" x2="34" y2="5"/></svg>계속 연결되어 있음</li>
+        <li><svg width="34" height="10" aria-hidden="true"><line class="edge short" x1="0" y1="5" x2="34" y2="5"/></svg>보낼 때만 잠깐 연결</li>
+        <li><svg width="16" height="16" aria-hidden="true"><circle class="dot" cx="8" cy="8" r="6"/></svg>이동 중인 메시지</li>
+        <li><svg width="14" height="14" aria-hidden="true"><rect class="worker current" width="14" height="14" rx="3"/></svg>일하는 php 워커</li>
+      </ul>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
