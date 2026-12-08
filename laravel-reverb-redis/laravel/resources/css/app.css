@@ -1,0 +1,37 @@
+body { font-family: system-ui, sans-serif; max-width: 1200px; margin: 24px auto; padding: 0 16px; color: #222; }
+main { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 32px; }
+@media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } }
+[hidden] { display: none !important; }
+form { display: flex; gap: 8px; }
+input { flex: 1; min-width: 0; padding: 8px; }
+#messages { height: 50vh; overflow-y: auto; margin: 12px 0; padding: 0 12px; border: 1px solid #ddd; border-radius: 8px; }
+#messages p { margin: 8px 0; }
+#messages time { margin-left: 6px; color: #767676; font-size: 12px; }
+#messages .failed { color: #c00; }
+#messages .pending { opacity: 0.45; }
+#status, .note { color: #555; }
+#error { color: #c00; }
+
+#diagram { display: block; width: 100%; height: auto; }
+#diagram text { font-size: 14px; text-anchor: middle; fill: #333; }
+#diagram .title { font-size: 16px; font-weight: 700; fill: #111; }
+#diagram .small { font-size: 12px; fill: #666; }
+#diagram .label { font-size: 13px; font-weight: 700; fill: #444; }
+#diagram .hint { font-size: 11px; fill: #666; }
+#diagram .start { text-anchor: start; }
+#diagram .end { text-anchor: end; }
+.node > rect { fill: #fff; stroke: #c9c9d1; stroke-width: 2; }
+.edge { fill: none; stroke-width: 2.5; }
+.edge.short { stroke: #a0a4ab; stroke-dasharray: 6 5; }
+.edge.live { stroke: #6b4eff; stroke-width: 3.5; }
+.edge.active { stroke: #ff5a36; stroke-width: 4; stroke-dasharray: none; marker-end: url(#arrow-active); }
+.edge.maybe { stroke: #ff5a36; stroke-dasharray: 3 6; }
+#diagram .name { font-weight: 700; fill: #111; }
+.dot { fill: #ff5a36; stroke: #fff; stroke-width: 2; }
+.dot.maybe { fill: #fff; stroke: #ff5a36; stroke-width: 3; }
+.worker { fill: #e5e5ea; }
+.worker.current { fill: #ff5a36; }
+#caption { min-height: 3.2em; margin: 8px 0; padding: 10px 14px; border-radius: 8px; background: #f5f3ff; line-height: 1.5; }
+#caption b { display: block; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0; list-style: none; font-size: 13px; color: #555; }
+.legend svg { margin-right: 4px; vertical-align: middle; }

@@ -1,0 +1,11 @@
+# 로컬 설치 결과와 설정 제외 (이미지 안에서 새로 설치)
+laravel/vendor
+laravel/node_modules
+laravel/public/build
+laravel/public/hot
+laravel/.env
+laravel/database/*.sqlite*
+# 로컬의 개발용 패키지 목록 제외 (이미지에는 개발용 패키지가 없어 시작 오류 발생)
+laravel/bootstrap/cache/*.php
+laravel/storage/logs/*.log
+laravel/storage/framework/views/*.php

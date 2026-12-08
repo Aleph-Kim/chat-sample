@@ -1,0 +1,65 @@
+# php, reverb-1, reverb-2가 같이 쓰는 이미지와 설정
+x-laravel: &laravel
+  build:
+    context: .
+    target: app
+  environment: &laravel-env
+    # 샘플 고정값 (실서비스에서는 별도 관리)
+    APP_KEY: base64:h6Ij6yhUfBbkUpC8yw8TJP6lXs9idx76Q+ykYeumg8Q=
+    APP_ENV: production
+    APP_DEBUG: "false"
+    LOG_CHANNEL: stderr
+    # DB 없이 동작 (세션 저장 안 함, 캐시는 redis)
+    SESSION_DRIVER: array
+    CACHE_STORE: redis
+    REDIS_HOST: redis
+    BROADCAST_CONNECTION: reverb
+    REVERB_APP_ID: chat-sample
+    REVERB_APP_KEY: chat-sample-key
+    REVERB_APP_SECRET: chat-sample-secret
+    # reverb 여러 대가 redis로 방송을 주고받는 설정
+    REVERB_SCALING_ENABLED: "true"
+  depends_on:
+    - redis
+
+x-reverb: &reverb
+  <<: *laravel
+  command: php artisan reverb:start
+  user: www-data
+  # php-fpm 이미지의 기본 종료 신호(SIGQUIT)는 reverb가 처리하지 않아 종료가 10초 지연
+  stop_signal: SIGTERM
+  # redis 장애 시 reverb가 종료 코드 0으로 스스로 꺼짐 (5초마다 캐시에서 재시작 신호 확인 실패), 복구 후 자동 재시작
+  restart: unless-stopped
+
+services:
+  html:
+    build:
+      context: .
+      target: web
+    ports:
+      - "8081:80"
+    depends_on:
+      - php
+      - reverb-1
+      - reverb-2
+
+  php:
+    <<: *laravel
+    environment:
+      <<: *laravel-env
+      # 방송 요청을 보낼 곳 (html의 내부 포트를 거쳐 reverb 두 대에 번갈아 전달)
+      REVERB_HOST: html
+      REVERB_PORT: 8080
+      REVERB_SCHEME: http
+
+  reverb-1:
+    <<: *reverb
+    # 화면 연결도에 보여줄 서버 이름 (기본값은 컨테이너 ID)
+    hostname: reverb-1
+
+  reverb-2:
+    <<: *reverb
+    hostname: reverb-2
+
+  redis:
+    image: redis:8-alpine
