@@ -21,7 +21,7 @@ PHP-FPM 워커를 오래 붙잡지 않는 웹소켓 채팅 샘플
 ## 구조
 
 ```
-chat-sample/
+nodejs-redis-php/
 ├── docker-compose.yml      컨테이너 4개 정의 (html, php, nodejs, redis)
 ├── html/
 │   ├── nginx.conf          /api/send는 php로, /ws는 nodejs로 전달
