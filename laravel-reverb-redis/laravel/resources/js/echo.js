@@ -2,7 +2,7 @@ import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
 
 /**
- * 입장할 때 Reverb에 웹소켓 연결 (주소는 현재 페이지 기준, html의 nginx가 reverb 두 대에 번갈아 배정)
+ * 입장할 때 Reverb에 웹소켓 연결 (주소는 현재 페이지 기준, reverb가 여러 대면 html의 nginx가 번갈아 배정)
  */
 export function connectEcho(params) {
     return new Echo({

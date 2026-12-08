@@ -21,14 +21,13 @@ input { flex: 1; min-width: 0; padding: 8px; }
 #diagram .start { text-anchor: start; }
 #diagram .end { text-anchor: end; }
 .node > rect { fill: #fff; stroke: #c9c9d1; stroke-width: 2; }
+.group > rect { fill: #f7f5ff; stroke: #d9d3fb; stroke-width: 2; }
 .edge { fill: none; stroke-width: 2.5; }
 .edge.short { stroke: #a0a4ab; stroke-dasharray: 6 5; }
 .edge.live { stroke: #6b4eff; stroke-width: 3.5; }
 .edge.active { stroke: #ff5a36; stroke-width: 4; stroke-dasharray: none; marker-end: url(#arrow-active); }
-.edge.maybe { stroke: #ff5a36; stroke-dasharray: 3 6; }
 #diagram .name { font-weight: 700; fill: #111; }
 .dot { fill: #ff5a36; stroke: #fff; stroke-width: 2; }
-.dot.maybe { fill: #fff; stroke: #ff5a36; stroke-width: 3; }
 .worker { fill: #e5e5ea; }
 .worker.current { fill: #ff5a36; }
 #caption { min-height: 3.2em; margin: 8px 0; padding: 10px 14px; border-radius: 8px; background: #f5f3ff; line-height: 1.5; }

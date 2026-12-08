@@ -3,7 +3,11 @@ import { connectEcho } from './echo';
 const $ = (id) => document.getElementById(id);
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const STEP_MS = 700;
-const SERVERS = ['reverb-1', 'reverb-2'];
+// 연결도의 reverb 서버 칸 (docker-compose의 REVERB_SERVERS 수만큼, 컨테이너 이름 끝 번호 순서)
+const SERVERS = Array.from(
+    { length: Number(document.querySelector('meta[name="reverb-servers"]').content) || 1 },
+    (_, index) => `reverb-${index + 1}`,
+);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let room;
 let nickname;
@@ -14,9 +18,10 @@ let workerTotal = 5;
 const clientId = crypto.randomUUID();
 const MAX_BROWSERS = 7;
 const browserSlots = [];
+const serverCounts = new Map();
 let members = [];
 let shownMembers = [];
-const highlightCount = { active: new Map(), maybe: new Map() };
+const activeCount = new Map();
 const pidSlots = [];
 const working = new Map();
 const sending = [];
@@ -48,7 +53,7 @@ function connect() {
         connected = false;
         setStatus('연결이 끊겨 다시 연결하는 중');
         showBrowsers([{ name: '연결 끊김' }]);
-        for (const server of SERVERS) $(`${server}-info`).textContent = '연결 확인 중';
+        for (const count of serverCounts.values()) count.textContent = '연결 확인 중';
     });
 
     echo.join(`chat.${room}`)
@@ -68,10 +73,11 @@ function setMembers(list) {
     members = list;
     const me = members.find(({ id }) => id === clientId);
     showBrowsers([me, ...members.filter((member) => member !== me)].filter(Boolean), true);
-    for (const server of SERVERS) {
-        const count = members.filter((member) => member.server === server).length;
-        $(`${server}-info`).textContent = `이 방 ${count}명 연결`;
-    }
+    for (const [server, count] of serverCounts) count.textContent = `이 방 ${countOn(server)}명`;
+}
+
+function countOn(server) {
+    return members.filter((member) => member.server === server).length;
 }
 
 $('send').addEventListener('submit', async (event) => {
@@ -143,29 +149,26 @@ async function playFlow(message, sent) {
     // 내 메시지는 보내고 받기까지 실제로 걸린 시간 표시 (같은 브라우저 시계로 측정)
     const roundTrip = sent ? Math.round(performance.now() - sent.startedAt) : null;
     const sender = browserSlots[shownMembers.findIndex((member) => member.id === message.clientId)];
+    const many = SERVERS.length > 1;
 
     say(`① ${message.nickname}의 브라우저 → html`, 'HTTP로 메시지를 보내요 (POST /api/send)');
     if (sender) await travel(sender.http);
     say('② html → php', 'FastCGI로 넘겨요. 쉬고 있던 php 워커 하나가 이 일을 맡아요');
     await travel($('edge-fastcgi'));
     setWorking(php, 1);
-    say('③ php → html', `워커(pid ${php.pid})가 내용을 검사하고 방송 요청을 보내요 (여기까지 ${php.ms}ms). 요청은 html의 내부 포트로 가요`);
+    say('③ php → reverb', `워커(pid ${php.pid})가 내용을 검사하고 방송 요청을 보내요 (여기까지 ${php.ms}ms)${many ? `. reverb ${SERVERS.length}대 중 한 대가 받아요` : ''}`);
     await travel($('edge-broadcast'));
-    say('④ html → reverb-1 또는 reverb-2', 'nginx가 두 대에 번갈아 넘겨요. 이번에 어느 쪽으로 갔는지는 화면에서 알 수 없어서 속이 빈 점으로 보여줘요');
-    await Promise.all([travel($('edge-api-1'), true), travel($('edge-api-2'), true)]);
     setWorking(php, -1);
-    say('⑤ 받은 reverb → redis', '받은 reverb가 reverb 채널에 PUBLISH 하고 바로 응답해요. php는 응답을 받으면 워커를 돌려줘요');
-    await Promise.all([travel($('edge-publish-1'), true), travel($('edge-publish-2'), true)]);
-    say('⑥ redis → reverb-1, reverb-2', 'redis는 구독 중인 reverb 두 대 모두에 바로 전달해요 (받은 reverb 자신도 포함)');
-    await Promise.all([travel($('edge-subscribe-1')), travel($('edge-subscribe-2'))]);
-    const counts = SERVERS.map((server) => `${server} ${members.filter((member) => member.server === server).length}명`);
-    say('⑦ reverb → html → 브라우저', `각 reverb가 자기에게 연결된 브라우저에만 웹소켓으로 보내요 (${counts.join(', ')}). html은 중계만 해요`);
-    await Promise.all(SERVERS.map(async (server, index) => {
-        const slots = browserSlots.filter((_, slotIndex) => shownMembers[slotIndex]?.server === server);
-        if (slots.length === 0) return;
-        await travel($(`edge-ws-${index + 1}`));
-        await Promise.all(slots.map((slot) => travel(slot.ws)));
-    }));
+    say('④ reverb → redis', '받은 reverb가 reverb 채널에 PUBLISH 하고 바로 응답해요. php는 응답을 받으면 워커를 돌려줘요');
+    await travel($('edge-publish'));
+    say('⑤ redis → reverb', many
+        ? `redis는 구독 중인 reverb ${SERVERS.length}대 모두에 전달해요 (받은 reverb 자신도 포함)`
+        : 'redis가 구독 중인 reverb에 다시 전달해요. 1대라 꼭 필요하진 않지만, 서버를 늘려도 같은 길로 전달돼요');
+    await travel($('edge-subscribe'));
+    const counts = SERVERS.map((server) => `${server} ${countOn(server)}명`);
+    say('⑥ reverb → html → 브라우저', `${many ? '각 reverb가 자기에게' : 'reverb가'} 연결된 브라우저에 웹소켓으로 보내요 (${counts.join(', ')}). html은 중계만 해요`);
+    await travel($('edge-ws'));
+    await Promise.all(browserSlots.slice(0, shownMembers.length).map((slot) => travel(slot.ws)));
     // 점이 브라우저 칸에 도착한 때에 맞춰 채팅 목록에 반영
     if (message.clientId === clientId) sent?.item.classList.remove('pending');
     else addMessage(message);
@@ -176,15 +179,12 @@ async function playFlow(message, sent) {
 
 /**
  * 연결선을 따라 메시지 점 이동 (움직임 줄이기 설정이면 점 없이 선 색만 바꿈)
- * maybe는 둘 중 한 곳으로만 가지만 어느 쪽인지 모르는 구간 (속이 빈 점과 점선 강조)
  */
-function travel(edge, maybe = false) {
+function travel(edge) {
     const length = edge.getTotalLength();
-    const state = maybe ? 'maybe' : 'active';
-    const count = highlightCount[state];
-    const dot = svg('circle', { class: maybe ? 'dot maybe' : 'dot', r: 8 });
-    count.set(edge, (count.get(edge) ?? 0) + 1);
-    edge.classList.add(state);
+    const dot = svg('circle', { class: 'dot', r: 8 });
+    activeCount.set(edge, (activeCount.get(edge) ?? 0) + 1);
+    edge.classList.add('active');
     if (!reduceMotion) $('dots').append(dot);
 
     return new Promise((resolve) => {
@@ -200,11 +200,32 @@ function travel(edge, maybe = false) {
             }
             dot.remove();
             // 같은 선을 지나는 다른 메시지가 없을 때 강조 해제
-            count.set(edge, count.get(edge) - 1);
-            if (count.get(edge) === 0) edge.classList.remove(state);
+            activeCount.set(edge, activeCount.get(edge) - 1);
+            if (activeCount.get(edge) === 0) edge.classList.remove('active');
             resolve();
         };
         requestAnimationFrame(frame);
+    });
+}
+
+/**
+ * reverb 묶음 상자 안에 서버 칸을 가로로 배치 (양옆은 연결선 자리로 비우고, 4대까지 글자가 칸 안에 들어가는 너비)
+ */
+function showServers() {
+    const gap = 10;
+    const width = Math.min(140, (336 - gap * (SERVERS.length - 1)) / SERVERS.length);
+    const left = 480 - (SERVERS.length * (width + gap) - gap) / 2;
+    $('reverb-title').textContent = `reverb ${SERVERS.length}대`;
+    SERVERS.forEach((server, index) => {
+        const x = left + index * (width + gap);
+        const name = svg('text', { class: 'name', x: x + width / 2, y: 286 });
+        const count = svg('text', { class: 'small', x: x + width / 2, y: 308 });
+        const box = svg('g', { class: 'node' });
+        name.textContent = server;
+        count.textContent = '입장 전';
+        box.append(svg('rect', { x, y: 254, width, height: 74, rx: 10 }), name, count);
+        $('reverb-servers').append(box);
+        serverCounts.set(server, count);
     });
 }
 
@@ -289,5 +310,6 @@ function svg(tag, attributes) {
     return element;
 }
 
+showServers();
 showBrowsers([{ name: '입장 전' }]);
 showWorkers();

@@ -8,7 +8,7 @@ COPY laravel/vite.config.js ./
 COPY laravel/resources ./resources
 RUN npm run build
 
-# php와 reverb-1, reverb-2가 같이 쓰는 Laravel 이미지
+# php와 reverb가 같이 쓰는 Laravel 이미지
 FROM php:8.3-fpm-alpine AS app
 
 # pcntl은 reverb:start의 종료 신호 처리에 필요 (없으면 시작 실패)

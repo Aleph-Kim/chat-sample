@@ -35,6 +35,8 @@ return [
             'key' => env('REVERB_APP_KEY'),
             'secret' => env('REVERB_APP_SECRET'),
             'app_id' => env('REVERB_APP_ID'),
+            // 화면 연결도에 그릴 reverb 서버 수 (docker-compose의 REVERB_SERVERS)
+            'servers' => (int) env('REVERB_SERVERS', 1),
             'options' => [
                 'host' => env('REVERB_HOST'),
                 'port' => env('REVERB_PORT', 443),
